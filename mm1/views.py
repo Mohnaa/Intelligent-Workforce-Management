@@ -4,6 +4,7 @@ import random
 from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
 from .forms import (
     CourseForm,
@@ -273,6 +274,7 @@ def inst_list_view(request):
     return render(request, 'instlist.html', context)
 
 
+@require_POST
 def delete_instructor(request, pk):
     inst = Instructor.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -299,6 +301,7 @@ def room_list(request):
     return render(request, 'rmlist.html', context)
 
 
+@require_POST
 def delete_room(request, pk):
     rm = Room.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -327,6 +330,7 @@ def add_meeting_time(request):
     return render(request, 'addmt.html', context)
 
 
+@require_POST
 def delete_meeting_time(request, pk):
     mt = MeetingTime.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -355,6 +359,7 @@ def add_course(request):
     return render(request, 'adcrs.html', context)
 
 
+@require_POST
 def delete_course(request, pk):
     crs = Course.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -381,6 +386,7 @@ def department_list(request):
     return render(request, 'deptlist.html', context)
 
 
+@require_POST
 def delete_department(request, pk):
     dept = Department.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -407,6 +413,7 @@ def section_list(request):
     return render(request, 'seclist.html', context)
 
 
+@require_POST
 def delete_section(request, pk):
     sec = Section.objects.filter(pk=pk)
     if request.method == 'POST':
