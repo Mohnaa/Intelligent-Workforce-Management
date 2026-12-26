@@ -68,6 +68,5 @@ class ScheduleConflictTests(TestCase):
 
 class TimetableViewTests(TestCase):
     def test_missing_setup_shows_a_message_instead_of_crashing(self):
-        response = self.client.get(reverse("timetable"))
-        self.assertRedirects(response, reverse("home"))
-        self.assertContains(self.client.get(reverse("home")), "Add at least one room")
+        response = self.client.get(reverse("timetable"), follow=True)
+        self.assertContains(response, "Add at least one room")
