@@ -1,227 +1,257 @@
-from django.shortcuts import render, redirect
+from copy import copy
+import random
+
+from django.contrib import messages
 from django.http import HttpResponse
-from .models import *
-import random as rnd
-from. forms import *
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
-POPULATION_SIZE = 9
-NUMB_OF_ELITE_SCHEDULES = 1
-TOURNAMENT_SELECTION_SIZE = 3
-MUTATION_RATE = 0.05
+from .forms import (
+    CourseForm,
+    DepartmentForm,
+    InstructorForm,
+    MeetingTimeForm,
+    RoomForm,
+    SectionForm,
+)
+from .models import Course, Department, Instructor, MeetingTime, Room, Section
 
-
-class Data:
-    def __init__(self):
-        self._rooms = Room.objects.all()
-        self._meetingTimes = MeetingTime.objects.all()
-        self._instructors = Instructor.objects.all()
-        self._courses = Course.objects.all()
-        self._depts = Department.objects.all()
-
-    def get_rooms(self): return self._rooms
-
-    def get_instructors(self): return self._instructors
-
-    def get_courses(self): return self._courses
-
-    def get_depts(self): return self._depts
-
-    def get_meetingTimes(self): return self._meetingTimes
-
-
-class Schedule:
-    def __init__(self):
-        self._data = data
-        self._classes = []
-        self._numberOfConflicts = 0
-        self._fitness = -1
-        self._classNumb = 0
-        self._isFitnessChanged = True
-
-    def get_classes(self):
-        self._isFitnessChanged = True
-        return self._classes
-
-    def get_numbOfConflicts(self): return self._numberOfConflicts
-
-    def get_fitness(self):
-        if self._isFitnessChanged:
-            self._fitness = self.calculate_fitness()
-            self._isFitnessChanged = False
-        return self._fitness
-
-    def initialize(self):
-        sections = Section.objects.all()
-        for section in sections:
-            dept = section.department
-            n = section.num_class_in_week
-            if n <= len(MeetingTime.objects.all()):
-                courses = dept.courses.all()
-                for course in courses:
-                    for i in range(n // len(courses)):
-                        crs_inst = course.instructors.all()
-                        newClass = Class(self._classNumb, dept, section.section_id, course)
-                        self._classNumb += 1
-                        newClass.set_meetingTime(data.get_meetingTimes()[rnd.randrange(0, len(MeetingTime.objects.all()))])
-                        newClass.set_room(data.get_rooms()[rnd.randrange(0, len(data.get_rooms()))])
-                        newClass.set_instructor(crs_inst[rnd.randrange(0, len(crs_inst))])
-                        self._classes.append(newClass)
-            else:
-                n = len(MeetingTime.objects.all())
-                courses = dept.courses.all()
-                for course in courses:
-                    for i in range(n // len(courses)):
-                        crs_inst = course.instructors.all()
-                        newClass = Class(self._classNumb, dept, section.section_id, course)
-                        self._classNumb += 1
-                        newClass.set_meetingTime(data.get_meetingTimes()[rnd.randrange(0, len(MeetingTime.objects.all()))])
-                        newClass.set_room(data.get_rooms()[rnd.randrange(0, len(data.get_rooms()))])
-                        newClass.set_instructor(crs_inst[rnd.randrange(0, len(crs_inst))])
-                        self._classes.append(newClass)
-
-        return self
-
-    def calculate_fitness(self):
-        self._numberOfConflicts = 0
-        classes = self.get_classes()
-        for i in range(len(classes)):
-            if classes[i].room.seating_capacity < int(classes[i].course.max_numb_students):
-                self._numberOfConflicts += 1
-            for j in range(len(classes)):
-                if j >= i:
-                    if (classes[i].meeting_time == classes[j].meeting_time) and \
-                            (classes[i].section_id != classes[j].section_id) and (classes[i].section == classes[j].section):
-                        if classes[i].room == classes[j].room:
-                            self._numberOfConflicts += 1
-                        if classes[i].instructor == classes[j].instructor:
-                            self._numberOfConflicts += 1
-        return 1 / (1.0 * self._numberOfConflicts + 1)
-
-
-class Population:
-    def __init__(self, size):
-        self._size = size
-        self._data = data
-        self._schedules = [Schedule().initialize() for i in range(size)]
-
-    def get_schedules(self):
-        return self._schedules
-
-
-class GeneticAlgorithm:
-    def evolve(self, population):
-        return self._mutate_population(self._crossover_population(population))
-
-    def _crossover_population(self, pop):
-        crossover_pop = Population(0)
-        for i in range(NUMB_OF_ELITE_SCHEDULES):
-            crossover_pop.get_schedules().append(pop.get_schedules()[i])
-        i = NUMB_OF_ELITE_SCHEDULES
-        while i < POPULATION_SIZE:
-            schedule1 = self._select_tournament_population(pop).get_schedules()[0]
-            schedule2 = self._select_tournament_population(pop).get_schedules()[0]
-            crossover_pop.get_schedules().append(self._crossover_schedule(schedule1, schedule2))
-            i += 1
-        return crossover_pop
-
-    def _mutate_population(self, population):
-        for i in range(NUMB_OF_ELITE_SCHEDULES, POPULATION_SIZE):
-            self._mutate_schedule(population.get_schedules()[i])
-        return population
-
-    def _crossover_schedule(self, schedule1, schedule2):
-        crossoverSchedule = Schedule().initialize()
-        for i in range(0, len(crossoverSchedule.get_classes())):
-            if rnd.random() > 0.5:
-                crossoverSchedule.get_classes()[i] = schedule1.get_classes()[i]
-            else:
-                crossoverSchedule.get_classes()[i] = schedule2.get_classes()[i]
-        return crossoverSchedule
-
-    def _mutate_schedule(self, mutateSchedule):
-        schedule = Schedule().initialize()
-        for i in range(len(mutateSchedule.get_classes())):
-            if MUTATION_RATE > rnd.random():
-                mutateSchedule.get_classes()[i] = schedule.get_classes()[i]
-        return mutateSchedule
-
-    def _select_tournament_population(self, pop):
-        tournament_pop = Population(0)
-        i = 0
-        while i < TOURNAMENT_SELECTION_SIZE:
-            tournament_pop.get_schedules().append(pop.get_schedules()[rnd.randrange(0, POPULATION_SIZE)])
-            i += 1
-        tournament_pop.get_schedules().sort(key=lambda x: x.get_fitness(), reverse=True)
-        return tournament_pop
+POPULATION_SIZE = 30
+ELITE_COUNT = 2
+TOURNAMENT_SIZE = 3
+MUTATION_RATE = 0.08
+MAX_GENERATIONS = 300
 
 
 class Class:
-    def __init__(self, id, dept, section, course):
-        self.section_id = id
-        self.department = dept
+    """One scheduled teaching session."""
+
+    def __init__(self, class_id, department, section, course):
+        self.section_id = class_id  # Kept for the existing timetable template.
+        self.section = section
+        self.department = department
         self.course = course
         self.instructor = None
         self.meeting_time = None
         self.room = None
-        self.section = section
 
-    def get_id(self): return self.section_id
+    def set_instructor(self, instructor):
+        self.instructor = instructor
 
-    def get_dept(self): return self.department
+    def set_meetingTime(self, meeting_time):
+        self.meeting_time = meeting_time
 
-    def get_course(self): return self.course
-
-    def get_instructor(self): return self.instructor
-
-    def get_meetingTime(self): return self.meeting_time
-
-    def get_room(self): return self.room
-
-    def set_instructor(self, instructor): self.instructor = instructor
-
-    def set_meetingTime(self, meetingTime): self.meeting_time = meetingTime
-
-    def set_room(self, room): self.room = room
+    def set_room(self, room):
+        self.room = room
 
 
-data = Data()
+class Data:
+    """Load the scheduling resources once per timetable request."""
+
+    def __init__(self):
+        self.rooms = list(Room.objects.all())
+        self.meeting_times = list(MeetingTime.objects.all())
+        self.sections = list(Section.objects.select_related("department").prefetch_related(
+            "department__courses__instructors"
+        ))
+
+    def build_class_templates(self):
+        if not self.rooms:
+            raise ValueError("Add at least one room before generating a timetable.")
+        if not self.meeting_times:
+            raise ValueError("Add at least one meeting time before generating a timetable.")
+        if not self.sections:
+            raise ValueError("Add at least one section before generating a timetable.")
+
+        templates = []
+        class_id = 1
+        for section in self.sections:
+            courses = list(section.department.courses.all())
+            if not courses and section.course_id:
+                courses = [section.course]
+            if section.num_class_in_week <= 0:
+                raise ValueError(
+                    f"Section {section.section_id} must have at least one class per week."
+                )
+            if not courses:
+                raise ValueError(
+                    f"Department {section.department.dept_name} has no courses assigned."
+                )
+
+            for index in range(section.num_class_in_week):
+                course = courses[index % len(courses)]
+                instructors = list(course.instructors.all())
+                if not instructors:
+                    raise ValueError(
+                        f"Course {course.course_number} has no instructors assigned."
+                    )
+                templates.append((class_id, section, course, instructors))
+                class_id += 1
+        return templates
+
+
+class Schedule:
+    """A candidate timetable represented by a list of class assignments."""
+
+    def __init__(self, templates, rooms, meeting_times):
+        self.templates = templates
+        self.rooms = rooms
+        self.meeting_times = meeting_times
+        self.classes = []
+        self._fitness = None
+        self.initialize()
+
+    def initialize(self):
+        self.classes = []
+        for class_id, section, course, instructors in self.templates:
+            lesson = Class(class_id, section.department, section.section_id, course)
+            lesson.set_instructor(random.choice(instructors))
+            lesson.set_room(random.choice(self.rooms))
+            lesson.set_meetingTime(random.choice(self.meeting_times))
+            self.classes.append(lesson)
+        self._fitness = None
+        return self
+
+    def clone(self):
+        candidate = Schedule.__new__(Schedule)
+        candidate.templates = self.templates
+        candidate.rooms = self.rooms
+        candidate.meeting_times = self.meeting_times
+        candidate.classes = [copy(lesson) for lesson in self.classes]
+        candidate._fitness = None
+        return candidate
+
+    def get_classes(self):
+        return self.classes
+
+    def get_numbOfConflicts(self):
+        return self.conflict_count()
+
+    def conflict_count(self):
+        conflicts = 0
+        for index, first in enumerate(self.classes):
+            try:
+                capacity = int(first.course.max_numb_students)
+            except (TypeError, ValueError):
+                conflicts += 1
+                capacity = 0
+            if first.room.seating_capacity < capacity:
+                conflicts += 1
+
+            for second in self.classes[index + 1:]:
+                if first.meeting_time != second.meeting_time:
+                    continue
+                # A section, instructor, or room cannot be double-booked.
+                if first.section == second.section:
+                    conflicts += 1
+                if first.instructor == second.instructor:
+                    conflicts += 1
+                if first.room == second.room:
+                    conflicts += 1
+        return conflicts
+
+    def get_fitness(self):
+        if self._fitness is None:
+            self._fitness = 1.0 / (1 + self.conflict_count())
+        return self._fitness
+
+
+class Population:
+    def __init__(self, size, templates, rooms, meeting_times):
+        self.schedules = [
+            Schedule(templates, rooms, meeting_times) for _ in range(size)
+        ]
+
+    def get_schedules(self):
+        return self.schedules
+
+
+class GeneticAlgorithm:
+    def evolve(self, population):
+        ranked = sorted(population.get_schedules(), key=lambda item: item.get_fitness(), reverse=True)
+        next_generation = [ranked[index].clone() for index in range(min(ELITE_COUNT, len(ranked)))]
+
+        while len(next_generation) < len(ranked):
+            parent_a = self._tournament(ranked)
+            parent_b = self._tournament(ranked)
+            child = parent_a.clone()
+            for index in range(len(child.classes)):
+                if random.random() < 0.5:
+                    child.classes[index] = copy(parent_b.classes[index])
+                if random.random() < MUTATION_RATE:
+                    template = child.templates[index]
+                    _, _, _, instructors = template
+                    child.classes[index].set_instructor(random.choice(instructors))
+                    child.classes[index].set_room(random.choice(child.rooms))
+                    child.classes[index].set_meetingTime(random.choice(child.meeting_times))
+            child._fitness = None
+            next_generation.append(child)
+
+        population.schedules = next_generation
+        return population
+
+    @staticmethod
+    def _tournament(ranked):
+        candidates = random.sample(ranked, k=min(TOURNAMENT_SIZE, len(ranked)))
+        return max(candidates, key=lambda item: item.get_fitness())
 
 
 def context_manager(schedule):
-    classes = schedule.get_classes()
     context = []
-    cls = {}
-    for i in range(len(classes)):
-        cls["section"] = classes[i].section_id
-        cls['dept'] = classes[i].department.dept_name
-        cls['course'] = f'{classes[i].course.course_name} ({classes[i].course.course_number}, ' \
-                        f'{classes[i].course.max_numb_students}'
-        cls['room'] = f'{classes[i].room.r_number} ({classes[i].room.seating_capacity})'
-        cls['instructor'] = f'{classes[i].instructor.name} ({classes[i].instructor.uid})'
-        cls['meeting_time'] = [classes[i].meeting_time.pid, classes[i].meeting_time.day, classes[i].meeting_time.time]
-        context.append(cls)
+    for lesson in schedule.get_classes():
+        context.append({
+            "section": lesson.section,
+            "class_number": lesson.section_id,
+            "dept": lesson.department.dept_name,
+            "course": f"{lesson.course.course_name} ({lesson.course.course_number}, {lesson.course.max_numb_students})",
+            "room": f"{lesson.room.r_number} ({lesson.room.seating_capacity})",
+            "instructor": f"{lesson.instructor.name} ({lesson.instructor.uid})",
+            "meeting_time": [
+                lesson.meeting_time.pid,
+                lesson.meeting_time.day,
+                lesson.meeting_time.time,
+            ],
+        })
     return context
 
 
 def home(request):
-    return render(request, 'index.html', {})
+    return render(request, "index.html", {})
 
 
 def timetable(request):
-    schedule = []
-    population = Population(POPULATION_SIZE)
-    generation_num = 0
-    population.get_schedules().sort(key=lambda x: x.get_fitness(), reverse=True)
-    geneticAlgorithm = GeneticAlgorithm()
-    while population.get_schedules()[0].get_fitness() != 1.0:
-        generation_num += 1
-        print('\n> Generation #' + str(generation_num))
-        population = geneticAlgorithm.evolve(population)
-        population.get_schedules().sort(key=lambda x: x.get_fitness(), reverse=True)
-        schedule = population.get_schedules()[0].get_classes()
+    try:
+        data = Data()
+        templates = data.build_class_templates()
+        population = Population(
+            POPULATION_SIZE, templates, data.rooms, data.meeting_times
+        )
+    except ValueError as error:
+        messages.error(request, str(error))
+        return redirect("home")
 
-    return render(request, 'timetable.html', {'schedule': schedule, 'sections': Section.objects.all(),
-                                              'times': MeetingTime.objects.all()})
+    genetic_algorithm = GeneticAlgorithm()
+    best = max(population.get_schedules(), key=lambda item: item.get_fitness())
+    generation = 0
+
+    while best.get_numbOfConflicts() and generation < MAX_GENERATIONS:
+        population = genetic_algorithm.evolve(population)
+        candidate = max(
+            population.get_schedules(), key=lambda item: item.get_fitness()
+        )
+        if candidate.get_fitness() > best.get_fitness():
+            best = candidate
+        generation += 1
+
+    context = {
+        "schedule": best.get_classes(),
+        "sections": Section.objects.all(),
+        "times": MeetingTime.objects.all(),
+        "conflicts": best.get_numbOfConflicts(),
+        "generations": generation,
+        "schedule_complete": best.get_numbOfConflicts() == 0,
+    }
+    return render(request, "timetable.html", context)
 
 
 
@@ -244,6 +274,7 @@ def inst_list_view(request):
     return render(request, 'instlist.html', context)
 
 
+@require_POST
 def delete_instructor(request, pk):
     inst = Instructor.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -270,6 +301,7 @@ def room_list(request):
     return render(request, 'rmlist.html', context)
 
 
+@require_POST
 def delete_room(request, pk):
     rm = Room.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -298,6 +330,7 @@ def add_meeting_time(request):
     return render(request, 'addmt.html', context)
 
 
+@require_POST
 def delete_meeting_time(request, pk):
     mt = MeetingTime.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -326,6 +359,7 @@ def add_course(request):
     return render(request, 'adcrs.html', context)
 
 
+@require_POST
 def delete_course(request, pk):
     crs = Course.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -352,6 +386,7 @@ def department_list(request):
     return render(request, 'deptlist.html', context)
 
 
+@require_POST
 def delete_department(request, pk):
     dept = Department.objects.filter(pk=pk)
     if request.method == 'POST':
@@ -378,6 +413,7 @@ def section_list(request):
     return render(request, 'seclist.html', context)
 
 
+@require_POST
 def delete_section(request, pk):
     sec = Section.objects.filter(pk=pk)
     if request.method == 'POST':
