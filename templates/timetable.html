@@ -1,42 +1,48 @@
-
-
 {% extends 'base.html' %}
 {% block content %}
-{% load static %}
+<section class="timetable-results">
+    <h2>Generated timetable</h2>
+    {% if schedule_complete %}
+        <p class="success" role="status">A conflict-free timetable was generated in {{ generations }} generation{{ generations|pluralize }}.</p>
+    {% else %}
+        <p class="warning" role="alert">
+            The best timetable found still has {{ conflicts }} conflict{{ conflicts|pluralize }}
+            after {{ generations }} generations. Review the available rooms, instructor assignments,
+            meeting slots, and section requirements, then try again.
+        </p>
+    {% endif %}
 
-{% for section in sections %}
-<h2 class="secHead">{{ section.section_id }} ({{ section.department }})</h2>
-    <table class="table2">
-      <colgroup>
-        <col >
-        <col >
-        <col>
-        <col>
-        <col >
-        <col>
-      </colgroup>
-      <tr>
-        <th>Class #</th>
-        <th>Course</th>
-        <th>Venue(Block- Room)</th>
-        <th>Instructor</th>
-        <th>Class Timing</th>
-      </tr>
-      {% for class in schedule %}
-        {% if class.section == section.section_id %}
-        <tr>
-          <th>{{class.section_id}}</th>
-          <td>{{class.course}}</td>
-          <td>{{class.room}}</td>
-          <td>{{class.instructor}}</td>
-          <td>{{class.meeting_time}}</td>
-        </tr>
-        {% endif %}
-      {% endfor %}
-    </table>
-
-{% endfor %}
-  <div class="extra">
-
-  </div>
+    {% for section in sections %}
+        <h3 class="secHead">{{ section.section_id }} ({{ section.department }})</h3>
+        <table class="table2">
+            <thead>
+                <tr>
+                    <th>Class #</th>
+                    <th>Course</th>
+                    <th>Room</th>
+                    <th>Instructor</th>
+                    <th>Day</th>
+                    <th>Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for class in schedule %}
+                    {% if class.section == section.section_id %}
+                        <tr>
+                            <td>{{ class.section_id }}</td>
+                            <td>{{ class.course.course_name }} ({{ class.course.course_number }})</td>
+                            <td>{{ class.room.r_number }} ({{ class.room.seating_capacity }} seats)</td>
+                            <td>{{ class.instructor.name }} ({{ class.instructor.uid }})</td>
+                            <td>{{ class.meeting_time.day }}</td>
+                            <td>{{ class.meeting_time.time }}</td>
+                        </tr>
+                    {% endif %}
+                {% empty %}
+                    <tr><td colspan="6">No classes scheduled for this section.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+    <p><a href="{% url 'timetable' %}" class="btn">Generate again</a></p>
+</section>
 {% endblock %}
